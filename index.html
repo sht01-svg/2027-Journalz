@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2027 Daily Check-In</title>
+<style>
+  :root {
+    --sunset-bg: linear-gradient(180deg, #335ec2 0%, #478ec9 35%, #dc984f 70%, #f48282 100%);
+    --card-bg: rgba(255, 255, 255, 0.08);
+    --card-border: rgba(255, 255, 255, 0.2);
+    --pink-glow: #f1c0b0;
+    --blue-glow: #7dd3fc;
+    --peach-accent: linear-gradient(135deg, #f472b6 0%, #fb923c 100%);
+    --text-main: #030303;
+    --text-soft: #172230;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--sunset-bg);
+    background-attachment: fixed;
+    color: var(--text-main);
+    margin: 0;
+    padding: 18px;
+    min-height: 100vh;
+    max-width: 480px;
+    margin-inline: auto;
+  }
+  h1 { text-align: center;font-size: 1.55rem; margin: 0 0 4px; color: var(--pink-glow); }
+  .sub { text-align: center; color: var(--pink-glow); font-size: 0.85rem; margin-bottom: 16px; }
+
+  .start-card {
+    background: var(--card-bg);
+    border: 1.5px solid #9BC7EC;
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(155, 199, 236, 0.22);
+  }
+  .start-card.done { background: linear-gradient(135deg, #D0E8FA 0%, #E2D9FA 100%); cursor: default; }
+  .start-left { display: flex; align-items: center; gap: 10px; }
+  .start-pill { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.85); }
+
+  /* Month Switcher Tabs */
+  .month-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .m-tab {
+    padding: 7px 4px;
+    border-radius: 10px;
+    border: 1.5px solid var(--card-border);
+    background: rgba(255,255,255,0.65);
+    color: var(--text-main);
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .m-tab.active {
+    background: var(--peach-accent);
+    border-color: #D97B8F;
+    box-shadow: 0 2px 8px rgba(237, 170, 183, 0.35);
+  }
+
+  /* 7-Column Daily Grid */
+  .day-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 7px;
+  }
+  .day-tile {
+    aspect-ratio: 1 / 1.12;
+    background: var(--card-bg);
+    border: 1.5px solid var(--card-border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: transform 0.15s ease;
+  }
+  .day-tile:active { transform: scale(0.94); }
+  .day-tile.locked { opacity: 0.45; cursor: not-allowed; background: rgba(255,255,255,0.4); }
+  .day-tile.open { border-color: #93C5FD; background: #FFFFFF; box-shadow: 0 2px 10px rgba(147,197,253,0.3); }
+  .day-tile.done { cursor: default; }
+  .day-emoji { font-size: 1.05rem; margin-top: 2px; }
+
+  /* Modals & Inputs */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(61, 44, 62, 0.42);
+    backdrop-filter: blur(6px); display: none; align-items: center;
+    justify-content: center; padding: 18px; z-index: 100;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-card {
+    background: #FFFFFF; width: 100%; max-width: 420px; max-height: 90vh;
+    overflow-y: auto; border-radius: 22px; padding: 22px;
+    border: 1.5px solid #EDC4CC; box-shadow: 0 18px 40px rgba(61, 44, 62, 0.22);
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .close-x { background: none; border: none; font-size: 1.3rem; color: var(--text-soft); cursor: pointer; }
+  .seal-note { font-size: 0.75rem; color: #9D6B7B; background: #FFF0F2; padding: 7px 10px; border-radius: 10px; margin-bottom: 10px; }
+
+  .wellness-group { margin: 10px 0; text-align: left; }
+  .wellness-label { font-size: 0.8rem; font-weight: 700; display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .energy-slider {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 9px;
+    border-radius: 999px; background: linear-gradient(90deg, #C5E0F7 0%, #EDAAB7 50%, #FFC891 100%);
+  }
+  .energy-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 20px; height: 20px;
+    border-radius: 50%; background: #FFF; border: 2.5px solid #E08E9E; cursor: pointer;
+  }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .choice-pill {
+    background: #FFF9F7; border: 1.5px solid #EDC4CC; color: var(--text-main);
+    border-radius: 999px; padding: 5px 10px; font-size: 0.75rem; font-weight: 600; cursor: pointer;
+  }
+  .choice-pill.selected { background: var(--peach-accent); border-color: #D97B8F; }
+
+  textarea, input[type="text"] {
+    width: 100%; background: #FFF9F7; color: var(--text-main);
+    border: 1.5px solid #EDC4CC; border-radius: 12px; padding: 11px;
+    font-size: 0.98rem; font-family: inherit; margin: 6px 0 12px;
+  }
+  textarea { height: 90px; resize: vertical; }
+  .btn {
+    width: 100%; padding: 13px; background: var(--peach-accent); color: var(--text-main);
+    font-weight: 700; border: none; border-radius: 12px; cursor: pointer; font-size: 0.98rem;
+  }
+  .btn.locked-btn { background: rgba(255,255,255,0.6); color: #8C788D; cursor: not-allowed; margin-top: 18px; border: 1.5px solid rgba(237,170,183,0.4); }
+  .btn.unlock-review-btn { background: linear-gradient(90deg, #CFE4F7 0%, #EDAAB7 50%, #FFC891 100%); margin-top: 18px; }
+
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  .shake { animation: shake 0.28s ease-in-out; }
+
+  /* Rounded, inset pastel scrollbar with NO end arrows */
+  .modal-card::-webkit-scrollbar {
+    width: 10px;
+  }
+  .modal-card::-webkit-scrollbar-button,
+  .modal-card::-webkit-scrollbar-button:single-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .modal-card::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 22px 0;
+  }
+  .modal-card::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #C5E0F7 0%, #EDAAB7 50%, #FFC891 100%);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  .modal-card::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #9BC7EC 0%, #DF8A9B 50%, #EBAE6D 100%);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+</style>
+</head>
+<body>
+
+<h1>😊 2027 Daily Check-In</h1>
+<div class="sub">One small sunset tile every day • Private to your phone</div>
+
+<div class="start-card" id="startCard"></div>
+<div class="month-tabs" id="monthTabs"></div>
+<div class="day-grid" id="dayGrid"></div>
+<button id="monthJournalBtn" class="btn locked-btn" style="margin-top: 14px;">🔒 Month Journal (Unlocks end of month)</button>
+
+<button id="reviewBtn" class="btn locked-btn">🔒 Year in Pixels (Unlocks Dec 31)</button>
+
+<div style="text-align: center; margin-top: 14px; font-size: 0.76rem; color: var(--text-soft);">
+  Switching phones? 
+  <a href="#" onclick="emailBackupCode(); return false;" style="color: #9D6B7B; font-weight: 600;">Email Backup</a> • 
+  <a href="#" onclick="restoreBackupCode(); return false;" style="color: #9D6B7B; font-weight: 600;">Restore Capsule</a>
+</div>
+
+<!-- Name Modal -->
+<div class="modal-overlay" id="nameModal">
+  <div class="modal-card" style="text-align: center;">
+    <div style="font-size: 2rem; margin-bottom: 6px;">🌅</div>
+    <h3 style="margin: 0 0 6px;">Welcome to Your 2027 Daily Capsule</h3>
+    <p style="color: var(--text-soft); font-size: 0.86rem; margin: 0 0 10px;">Enter your first name to begin:</p>
+    <input id="userNameInput" type="text" placeholder="Your first name..." style="text-align: center;" />
+    <button class="btn" onclick="saveUserName()">Start My Capsule 😊✨</button>
+  </div>
+</div>
+
+<!-- Question Modal -->
+<div class="modal-overlay" id="questionModal" onclick="if(event.target.id==='questionModal') closeModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="qTitle" style="margin:0;"></h3>
+      <button class="close-x" onclick="closeModal()">✕</button>
+    </div>
+    <div class="seal-note">🔒 Once submitted, this day is sealed until Dec 31.</div>
+
+    <div id="wellnessSection">
+      <div class="wellness-group">
+        <div class="wellness-label"><span>⚡ Today's Energy</span><span id="energyValText">5 / 10</span></div>
+        <input type="range" id="energySlider" class="energy-slider" min="1" max="10" value="5"
+          oninput="document.getElementById('energyValText').textContent = this.value + ' / 10'" />
+      </div>
+      <div class="wellness-group">
+        <div class="wellness-label"><span>💛 Today's Mood</span></div>
+        <div class="pill-row" id="emotionPills"></div>
+      </div>
+      <div class="wellness-group">
+        <div class="wellness-label"><span>🌱 Daily Care & Habits</span></div>
+        <div class="pill-row" id="habitPills"></div>
+      </div>
+    </div>
+
+    <p id="qPrompt" style="font-weight: 700; line-height: 1.4; margin: 12px 0 4px; font-size: 0.93rem;"></p>
+    <textarea id="qAnswer" placeholder="Type your answer here..."></textarea>
+    <button class="btn" onclick="saveAnswer()">Submit & Seal 😊</button>
+  </div>
+</div>
+
+<!-- Supportive Care Modal -->
+<div class="modal-overlay" id="careModal" onclick="if(event.target.id==='careModal') closeCareModal()">
+  <div class="modal-card" style="text-align: center; background: linear-gradient(180deg, #FFFFFF 0%, #FFF3EC 100%);">
+    <div style="font-size: 2.2rem; margin-bottom: 6px;">🤍</div>
+    <h3 id="careTitle" style="margin: 0 0 8px;">Be gentle with yourself</h3>
+    <p id="careMessage" style="color: var(--text-soft); font-size: 0.9rem; line-height: 1.5; margin: 0 0 16px;"></p>
+    <button class="btn" onclick="closeCareModal()">Thank you 🤍</button>
+  </div>
+</div>
+
+<!-- Year in Review Image Modal -->
+<div class="modal-overlay" id="reviewModal" onclick="if(event.target.id==='reviewModal') closeReviewModal()">
+  <div class="modal-card" style="text-align: center;">
+    <div class="modal-header">
+      <h3 style="margin:0;">🌅 Your 2027 Year in Pixels</h3>
+      <button class="close-x" onclick="closeReviewModal()">✕</button>
+    </div>
+    <p style="font-size: 0.78rem; color: var(--text-soft); margin: 4px 0 10px;">Tap Save or long-press the image</p>
+    <img id="reviewImage" alt="2027 Year in Pixels" style="width: 100%; border-radius: 14px; border: 1.5px solid #EDC4CC;" />
+    <button class="btn" style="margin-top: 12px;" onclick="downloadReviewImage()">Save Image (.png) 📥</button>
+        <button class="btn" style="margin-top: 8px; background: rgba(255,255,255,0.85); border: 1.5px solid #EDC4CC;" onclick="closeReviewModal(); openJournal('ALL');">📖 Read Full 2027 Journal Entries</button>
+  </div>
+</div>
+
+<!-- Journal Read-Through Pop-Up Modal -->
+<div class="modal-overlay" id="journalModal" onclick="if(event.target.id==='journalModal') closeJournalModal()">
+  <div class="modal-card" style="text-align: left;">
+    <div class="modal-header">
+      <h3 id="journalTitle" style="margin:0;">📖 Journal Read-Through</h3>
+      <button class="close-x" onclick="closeJournalModal()">✕</button>
+    </div>
+    <p id="journalSub" style="font-size: 0.8rem; color: var(--text-soft); margin: 2px 0 12px;"></p>
+    <div id="journalList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+  </div>
+</div>
+
+<script>
+  const YEAR = "2027";
+  const STORAGE_KEY = "daily_checkin_live_2027";
+  const NAME_KEY = "daily_username_live_2027";
+
+  const START_ITEM = {
+    id: "start",
+    name: "Start of 2027",
+    question: "What are your main goals, outlook, and biggest wish for 2027?"
+  };
+
+  const MONTHS_META = [
+    { id: "01", name: "Jan", days: 31, color: "#C5E0F7", border: "#9BC7EC" },
+    { id: "02", name: "Feb", days: 28, color: "#CCD5F6", border: "#A7B6EC" },
+    { id: "03", name: "Mar", days: 31, color: "#D7CAF4", border: "#B7A3E8" },
+    { id: "04", name: "Apr", days: 30, color: "#E4C9F0", border: "#CCA3DF" },
+    { id: "05", name: "May", days: 31, color: "#EDC4E3", border: "#DC9ECE" },
+    { id: "06", name: "Jun", days: 30, color: "#F2BFD5", border: "#E59BB9" },
+    { id: "07", name: "Jul", days: 31, color: "#EDAAB7", border: "#DF8A9B" },
+    { id: "08", name: "Aug", days: 31, color: "#F9BDAF", border: "#EB9C8A" },
+    { id: "09", name: "Sep", days: 30, color: "#F6BAA5", border: "#E8997E" },
+    { id: "10", name: "Oct", days: 31, color: "#F1CBAA", border: "#DFAD82" },
+    { id: "11", name: "Nov", days: 30, color: "#FFC891", border: "#EBAE6D" },
+    { id: "12", name: "Dec", days: 31, color: "#FFD3A5", border: "#F0B67F" }
+  ];
+
+  const DAILY_PROMPTS = [
+    "What is one tiny win you had today?",
+    "What made you smile or laugh today?",
+    "What was the best thing you ate or drank today?",
+    "Who or what are you grateful for right now?",
+    "What song or sound matched today's vibe?",
+    "What gave you energy today?",
+    "What is one thing you can let go of tonight?",
+    "What was a peaceful moment in your day?",
+    "What is something funny or random that happened today?",
+    "How were you kind to yourself today?",
+    "What is one thing you're looking forward to tomorrow?",
+    "What tiny inconvenience did you handle like a pro today?",
+    "What is a favorite photo or mental snapshot from today?",
+    "Who crossed your mind today?",
+    "Halfway through the month—how are you pacing yourself?",
+    "What is something new you noticed or learned today?",
+    "What helped you feel grounded today?",
+    "If today had a weather forecast for your mood, what was it?",
+    "What is something cozy you enjoyed today?",
+    "What drained your battery today, and how can you recharge?",
+    "What is a small habit that helped you today?",
+    "What is something you're proud of yourself for recently?",
+    "What made today feel a little lighter?",
+    "What is one thing you didn't rush today?",
+    "What is a simple pleasure you appreciated today?",
+    "What advice would you give yourself for the rest of this month?",
+    "What is something you're glad you said 'no' or 'yes' to?",
+    "What is a highlight from this week so far?",
+    "What does your body or mind need most tonight?",
+    "What is one word to describe today?",
+    "Bonus Day 31: What is your favorite memory from this month?"
+  ];
+
+  const EMOTIONS = ["😊 Content", "😌 Calm", "🤩 Energized", "😔 Low", "😰 Stressed"];
+  const HABITS = ["💤 Slept well", "💧 Hydrated", "🚶 Moved body", "🥗 Ate well", "🌿 Fresh air", "📵 Screen break", "💬 Connected", "🧘 Paused", "🎨 Hobby", "🤍 Kind to self"];
+
+  let answers = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  let userName = localStorage.getItem(NAME_KEY) || "";
+  let selectedMonthIdx = new Date().getFullYear() === Number(YEAR) ? new Date().getMonth() : 0;
+  let currentItem = null;
+  let selectedEmotion = "";
+  let selectedHabits = [];
+
+  function makeEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function getTodayStr() {
+    const now = new Date();
+    const offset = now.getTimezoneOffset() * 60000;
+    return new Date(now - offset).toISOString().split("T")[0];
+  }
+
+  function applyUserName() {
+    const h1 = document.querySelector("h1");
+    if (userName) {
+      h1.textContent = "😊 " + userName + "'s " + YEAR + " Daily Check-In";
+    } else {
+      document.getElementById("nameModal").classList.add("active");
+    }
+  }
+
+  function saveUserName() {
+    const val = document.getElementById("userNameInput").value.trim();
+    if (!val) return alert("Please enter your name first!");
+    userName = val;
+    localStorage.setItem(NAME_KEY, userName);
+    document.getElementById("nameModal").classList.remove("active");
+    applyUserName();
+    if (!answers[START_ITEM.id]) {
+      setTimeout(() => openQuestion(START_ITEM, "🌅 Start of " + YEAR + " Goals & Wish"), 250);
+    }
+  }
+
+  function buildWellnessPills() {
+    const emoBox = document.getElementById("emotionPills");
+    emoBox.replaceChildren();
+    EMOTIONS.forEach(emo => {
+      const btn = makeEl("button", "choice-pill", emo);
+      btn.type = "button";
+      btn.onclick = () => {
+        selectedEmotion = emo;
+        Array.from(emoBox.children).forEach(c => c.classList.remove("selected"));
+        btn.classList.add("selected");
+      };
+      emoBox.appendChild(btn);
+    });
+
+    const habBox = document.getElementById("habitPills");
+    habBox.replaceChildren();
+    HABITS.forEach(hab => {
+      const btn = makeEl("button", "choice-pill", hab);
+      btn.type = "button";
+      btn.onclick = () => {
+        if (selectedHabits.includes(hab)) {
+          selectedHabits = selectedHabits.filter(h => h !== hab);
+          btn.classList.remove("selected");
+        } else {
+          selectedHabits.push(hab);
+          btn.classList.add("selected");
+        }
+      };
+      habBox.appendChild(btn);
+    });
+  }
+
+  function render() {
+    const today = getTodayStr();
+    closeModal();
+
+    const startDone = Boolean(answers[START_ITEM.id]);
+    const startCard = document.getElementById("startCard");
+    startCard.className = "start-card" + (startDone ? " done" : "");
+    startCard.replaceChildren();
+
+    const left = makeEl("div", "start-left");
+    left.appendChild(makeEl("span", null, startDone ? "😊" : "🌅"));
+    const wrap = makeEl("div");
+    const titleDiv = makeEl("div", null, "Start of " + YEAR + " Goals & Wish");
+    titleDiv.style.fontWeight = "700";
+    const subDiv = makeEl("div", null, startDone ? "Sealed until Dec 31" : "Tap to set your intention");
+    subDiv.style.fontSize = "0.75rem";
+    wrap.appendChild(titleDiv);
+    wrap.appendChild(subDiv);
+    left.appendChild(wrap);
+
+    startCard.appendChild(left);
+    startCard.appendChild(makeEl("span", "start-pill", startDone ? "Sealed 🔒" : "Start"));
+    startCard.onclick = () => {
+      if (startDone) {
+        startCard.classList.add("shake");
+        setTimeout(() => startCard.classList.remove("shake"), 300);
+        return;
+      }
+      openQuestion(START_ITEM, "🌅 Start of " + YEAR + " Goals & Wish");
+    };
+
+    const tabs = document.getElementById("monthTabs");
+    tabs.replaceChildren();
+    MONTHS_META.forEach((m, idx) => {
+      const btn = makeEl("button", "m-tab" + (idx === selectedMonthIdx ? " active" : ""), m.name);
+      btn.onclick = () => {
+        selectedMonthIdx = idx;
+        render();
+      };
+      tabs.appendChild(btn);
+    });
+
+    const m = MONTHS_META[selectedMonthIdx];
+    const grid = document.getElementById("dayGrid");
+    grid.replaceChildren();
+
+    for (let d = 1; d <= m.days; d++) {
+      const dd = String(d).padStart(2, "0");
+      const dateId = YEAR + "-" + m.id + "-" + dd;
+      const isOpen = today >= dateId;
+      const entry = answers[dateId];
+      const isDone = Boolean(entry);
+
+      const tile = makeEl("div", "day-tile " + (isDone ? "done" : isOpen ? "open" : "locked"));
+      if (isDone) {
+        tile.style.background = m.color;
+        tile.style.borderColor = m.border;
+      }
+
+      const moodEmoji = isDone && entry.emotion ? entry.emotion.split(" ")[0] : (isOpen ? "✨" : "🔒");
+      tile.appendChild(makeEl("span", null, String(d)));
+      tile.appendChild(makeEl("span", "day-emoji", moodEmoji));
+
+      tile.onclick = () => {
+        if (!isOpen || isDone) {
+          tile.classList.add("shake");
+          setTimeout(() => tile.classList.remove("shake"), 300);
+          return;
+        }
+        openQuestion(
+          { id: dateId, name: m.name + " " + d, question: DAILY_PROMPTS[d - 1] },
+          m.name + " " + d + ", " + YEAR
+        );
+      };
+      grid.appendChild(tile);
+    }
+
+    const reviewBtn = document.getElementById("reviewBtn");
+    if (today >= YEAR + "-12-31") {
+      reviewBtn.className = "btn unlock-review-btn";
+      reviewBtn.textContent = "🌅 Open Your " + YEAR + " Year in Pixels!";
+      reviewBtn.onclick = openReview;
+    } else {
+      reviewBtn.className = "btn locked-btn";
+      reviewBtn.textContent = "🔒 Year in Pixels (Unlocks Dec 31)";
+      reviewBtn.onclick = () => {
+        reviewBtn.classList.add("shake");
+        setTimeout(() => reviewBtn.classList.remove("shake"), 300);
+      };
+    }
+    // Month Read-Through Button (Unlocks on the 28th of the selected month)
+    const mJournalBtn = document.getElementById("monthJournalBtn");
+    const monthUnlockDate = YEAR + "-" + m.id + "-28";
+    if (today >= monthUnlockDate) {
+      mJournalBtn.className = "btn";
+      mJournalBtn.style.marginTop = "14px";
+      mJournalBtn.textContent = "📖 Read " + m.name + " " + YEAR + " Journal";
+      mJournalBtn.onclick = () => openJournal(selectedMonthIdx);
+    } else {
+      mJournalBtn.className = "btn locked-btn";
+      mJournalBtn.style.marginTop = "14px";
+      mJournalBtn.textContent = "🔒 " + m.name + " Journal (Unlocks " + m.name + " 28)";
+      mJournalBtn.onclick = () => {
+        mJournalBtn.classList.add("shake");
+        setTimeout(() => mJournalBtn.classList.remove("shake"), 300);
+      };
+    }
+
+  }
+
+  function openQuestion(item, title) {
+    currentItem = item;
+    document.getElementById("qTitle").textContent = title;
+    document.getElementById("qPrompt").textContent = item.question;
+    document.getElementById("qAnswer").value = "";
+
+    const isDay = item.id !== START_ITEM.id;
+    document.getElementById("wellnessSection").style.display = isDay ? "block" : "none";
+    if (isDay) {
+      document.getElementById("energySlider").value = 5;
+      document.getElementById("energyValText").textContent = "5 / 10";
+      selectedEmotion = "";
+      selectedHabits = [];
+      buildWellnessPills();
+    }
+    document.getElementById("questionModal").classList.add("active");
+  }
+
+  function closeModal() {
+    document.getElementById("questionModal").classList.remove("active");
+    currentItem = null;
+  }
+
+  function closeCareModal() {
+    document.getElementById("careModal").classList.remove("active");
+  }
+
+  function closeReviewModal() {
+    document.getElementById("reviewModal").classList.remove("active");
+  }
+
+    function closeJournalModal() {
+    document.getElementById("journalModal").classList.remove("active");
+  }
+
+  function openJournal(scope) {
+    const list = document.getElementById("journalList");
+    list.replaceChildren();
+    let count = 0;
+
+    if (scope === "ALL") {
+      document.getElementById("journalTitle").textContent = "📖 " + (userName ? userName + "'s " : "") + YEAR + " Journal";
+      document.getElementById("journalSub").textContent = "Every reflection, mood, energy score & habit from the year";
+
+      // Show Start of Year Goal first if answered
+      if (answers[START_ITEM.id]) {
+        count++;
+        const startCard = makeEl("div", null);
+        startCard.style.cssText = "background:#F4F9FE; border-left:4px solid #8EBCE6; padding:12px; border-radius:12px;";
+        const h = makeEl("div", null, "🌅 Start of " + YEAR + " Goals & Wish");
+        h.style.cssText = "font-weight:700; font-size:0.85rem; margin-bottom:4px;";
+        const p = makeEl("div", null, answers[START_ITEM.id]);
+        p.style.cssText = "font-size:0.88rem; line-height:1.45; white-space:pre-wrap;";
+        startCard.appendChild(h);
+        startCard.appendChild(p);
+        list.appendChild(startCard);
+      }
+
+      MONTHS_META.forEach(m => {
+        count += appendMonthEntries(list, m);
+      });
+    } else {
+      const m = MONTHS_META[scope];
+      document.getElementById("journalTitle").textContent = "📖 " + m.name + " " + YEAR + " Read-Through";
+      document.getElementById("journalSub").textContent = "Your daily reflections, moods & energy for " + m.name;
+      count += appendMonthEntries(list, m);
+    }
+
+    if (count === 0) {
+      const empty = makeEl("p", null, "No entries recorded for this period yet.");
+      empty.style.cssText = "color:var(--text-soft); text-align:center; padding:16px 0;";
+      list.appendChild(empty);
+    }
+
+    const modal = document.getElementById("journalModal");
+    modal.classList.add("active");
+    modal.querySelector(".modal-card").scrollTop = 0;
+
+  }
+
+  function appendMonthEntries(container, m) {
+    let added = 0;
+    for (let d = 1; d <= m.days; d++) {
+      const dd = String(d).padStart(2, "0");
+      const entry = answers[YEAR + "-" + m.id + "-" + dd];
+      if (!entry) continue;
+
+      added++;
+      const card = makeEl("div", null);
+      card.style.cssText = "background:#FFF9F7; border-left:4px solid " + m.border + "; padding:12px; border-radius:12px;";
+
+      const topRow = makeEl("div", null);
+      topRow.style.cssText = "display:flex; justify-content:space-between; font-weight:700; font-size:0.84rem; margin-bottom:4px;";
+      topRow.appendChild(makeEl("span", null, m.name + " " + d + " • " + (entry.emotion || "😊")));
+      if (entry.energy) {
+        topRow.appendChild(makeEl("span", null, "⚡ " + entry.energy + "/10"));
+      }
+      card.appendChild(topRow);
+
+      const qEl = makeEl("div", null, DAILY_PROMPTS[d - 1]);
+      qEl.style.cssText = "font-size:0.76rem; color:var(--text-soft); margin-bottom:5px;";
+      card.appendChild(qEl);
+
+      const aEl = makeEl("div", null, entry.text || String(entry));
+      aEl.style.cssText = "font-size:0.88rem; line-height:1.45; white-space:pre-wrap;";
+      card.appendChild(aEl);
+
+      if (Array.isArray(entry.habits) && entry.habits.length > 0) {
+        const hEl = makeEl("div", null, entry.habits.join("  •  "));
+        hEl.style.cssText = "font-size:0.72rem; color:#9D6B7B; margin-top:6px; font-weight:600;";
+        card.appendChild(hEl);
+      }
+
+      container.appendChild(card);
+    }
+    return added;
+  }
+
+  function saveAnswer() {
+    if (!currentItem) return;
+    const val = document.getElementById("qAnswer").value.trim();
+    if (!val) return alert("Write a short answer first!");
+
+    let needsCare = false;
+    const energyVal = Number(document.getElementById("energySlider").value);
+    const savedEmo = selectedEmotion;
+
+    if (currentItem.id === START_ITEM.id) {
+      answers[currentItem.id] = val;
+    } else {
+      if (!selectedEmotion) return alert("Tap today's mood first!");
+      answers[currentItem.id] = {
+        text: val,
+        energy: energyVal,
+        emotion: selectedEmotion,
+        habits: selectedHabits
+      };
+      if (energyVal <= 3 || selectedEmotion.includes("Low") || selectedEmotion.includes("Stressed")) {
+        needsCare = true;
+      }
+    }
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+    render();
+
+    if (needsCare) {
+      document.getElementById("careTitle").textContent = savedEmo.includes("Stressed")
+        ? "Take a deep breath 🌿"
+        : "Be gentle with yourself 🤍";
+      document.getElementById("careMessage").textContent =
+        "Thank you for checking in honestly today. Rest when you need to—tomorrow is a fresh tile.";
+      setTimeout(() => document.getElementById("careModal").classList.add("active"), 350);
+    }
+  }
+
+  function openReview() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1120;
+    const ctx = canvas.getContext("2d");
+
+    const bg = ctx.createLinearGradient(0, 0, 0, 1120);
+    bg.addColorStop(0, "#FDF4FA");
+    bg.addColorStop(0.5, "#FFF0F2");
+    bg.addColorStop(1, "#FFF8F1");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1080, 1120);
+
+    const prefix = userName ? userName + "'s " : "My ";
+    ctx.fillStyle = "#3D2C3E";
+    ctx.textAlign = "center";
+    ctx.font = "700 42px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("🌅 " + prefix + YEAR + " Year in Pixels", 540, 82);
+
+    let totalEnergy = 0;
+    let count = 0;
+    const startX = 135;
+    const startY = 160;
+    const cellW = 27;
+    const cellH = 56;
+    const gap = 3;
+
+    ctx.font = "700 18px -apple-system, BlinkMacSystemFont, sans-serif";
+    MONTHS_META.forEach((m, rIdx) => {
+      const y = startY + rIdx * (cellH + gap);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#3D2C3E";
+      ctx.fillText(m.name, startX - 14, y + 35);
+
+      for (let d = 1; d <= m.days; d++) {
+        const dd = String(d).padStart(2, "0");
+        const entry = answers[YEAR + "-" + m.id + "-" + dd];
+        const x = startX + (d - 1) * (cellW + gap);
+
+        ctx.fillStyle = entry ? m.color : "rgba(255,255,255,0.6)";
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellW, cellH, 6);
+        ctx.fill();
+
+        if (entry && entry.energy) {
+          totalEnergy += entry.energy;
+          count++;
+        }
+      }
+    });
+
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.beginPath();
+    ctx.roundRect(70, 900, 940, 160, 22);
+    ctx.fill();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#3D2C3E";
+    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    const avgEnergy = count ? (totalEnergy / count).toFixed(1) + " / 10" : "—";
+    ctx.fillText("✨ Days Completed: " + count + " / 365   •   ⚡ Avg Energy: " + avgEnergy, 100, 948);
+
+    ctx.font = "400 20px -apple-system, BlinkMacSystemFont, sans-serif";
+    const goalText = String(answers[START_ITEM.id] || "(Skipped)").slice(0, 75);
+    ctx.fillText("🎯 " + YEAR + " Goal: " + goalText, 100, 995);
+
+    document.getElementById("reviewImage").src = canvas.toDataURL("image/png");
+    document.getElementById("reviewModal").classList.add("active");
+  }
+
+  function downloadReviewImage() {
+    const a = document.createElement("a");
+    a.download = "My-" + YEAR + "-Year-in-Pixels.png";
+    a.href = document.getElementById("reviewImage").src;
+    a.click();
+  }
+
+  function emailBackupCode() {
+    const payload = JSON.stringify({ name: userName, answers: answers });
+    const code = btoa(unescape(encodeURIComponent(payload)));
+    const subject = encodeURIComponent("My " + YEAR + " Daily Check-In Backup");
+    const body = encodeURIComponent("--- BEGIN BACKUP CODE ---\n" + code + "\n--- END BACKUP CODE ---");
+    window.location.href = "mailto:?subject=" + subject + "&body=" + body;
+  }
+
+  function restoreBackupCode() {
+    const raw = prompt("Paste your secret Backup Code:");
+    if (!raw) return;
+    try {
+      const cleaned = raw
+        .replace("--- BEGIN BACKUP CODE ---", "")
+        .replace("--- END BACKUP CODE ---", "")
+        .trim();
+      const decoded = JSON.parse(decodeURIComponent(escape(atob(cleaned))));
+      answers = decoded.answers || {};
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+      if (decoded.name) {
+        userName = decoded.name;
+        localStorage.setItem(NAME_KEY, userName);
+      }
+      document.getElementById("nameModal").classList.remove("active");
+      applyUserName();
+      render();
+      alert("😊 Daily capsule restored!");
+    } catch (e) {
+      alert("Invalid backup code.");
+    }
+  }
+
+  applyUserName();
+  render();
+</script>
+</body>
+</html>
